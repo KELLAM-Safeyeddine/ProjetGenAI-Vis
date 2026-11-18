@@ -1,0 +1,11 @@
+method: bicubique
+scale: 2
+patch: 128
+seed: 42
+data_root: data
+tile_lr: 96
+tile_overlap: 12
+warmup: 2
+timing_repeats: 5
+example_images: [Set5/001.png]
+catalogue_cases: []
