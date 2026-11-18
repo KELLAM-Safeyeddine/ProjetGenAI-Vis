@@ -1,0 +1,52 @@
+# Fiche du modèle
+
+État : architectures implémentées ; aucun modèle entraîné n'est encore validé.
+Le respect de la limite de 12 Go de VRAM sur Colab/Kaggle reste à mesurer.
+
+Je compare quatre méthodes avec un facteur ×2 par défaut. Le facteur ×4 est
+accepté en modifiant les configurations et les noms des checkpoints ; il
+nécessite de nouveaux entraînements et une évaluation séparée.
+
+| Méthode | Architecture et objectif |
+| --- | --- |
+| Bicubique | Interpolation PyTorch, align_corners=False, sortie bornée à [0,1] |
+| CNN | 32 canaux, 4 blocs résiduels, PixelShuffle, résidu ajouté au bicubique ; perte L1 |
+| GAN | Même générateur, initialisé avec le CNN ; petit discriminateur à 3 convolutions stridées ; L1 + 0,001 × perte adversariale |
+| Diffusion | Débruiteur à deux résolutions, 32/64 canaux, conditionnement bicubique et temps ; prédiction du bruit sur le résidu HR ; 200 pas, échantillonnage DDIM en 20 étapes |
+
+Les paramètres sont dans les quatre fichiers de `configs/`. J'utilise des
+mini-lots de patchs HR 128 × 128 (8 pour CNN/GAN, 4 pour diffusion), AMP sur
+CUDA, et des tuiles à l'inférence. L'allocateur PyTorch est plafonné à 11 Gio
+pour laisser une marge au contexte CUDA. Ce plafond ne mesure pas la mémoire
+totale du processus GPU ; il ne suffit pas à certifier la limite du projet.
+
+Les poids sont sélectionnés sur le PSNR RGB moyen des cinq patchs fixes de
+chacune des 50 images de validation DIV2K. La sélection du GAN sur la fidélité
+peut favoriser des poids moins riches en détails ; je conserve ce même
+critère pour les trois réseaux. Aucun choix de poids ne doit utiliser Set5/Set14.
+Les checkpoints locaux contiennent la configuration, l'époque, la sélection
+des données, les versions et la mesure de validation ; ils sont exclus de Git.
+
+Le test mesure PSNR et SSIM sur RGB float32 [0,1], en retirant un bord égal
+au facteur d'agrandissement. SSIM utilise une fenêtre gaussienne de 11 pixels,
+sigma 1,5, sans correction de covariance d'échantillon. LPIPS utilise AlexNet
+v0.1, les entrées converties dans [-1,1] et le même retrait de bord.
+LPIPS est calculé sur CPU après le chronométrage.
+
+Le temps inclut les tuiles et le rapatriement du résultat sur CPU, après
+2 préchauffages et avec 5 répétitions. Je rapporte la moyenne, entre images,
+de la médiane de ces répétitions. La lecture des images, le chargement des
+poids, les métriques et l'écriture des figures en sont exclus. La RAM est le
+pic RSS du processus échantillonné toutes les 2 ms pendant l'inférence ; elle
+inclut les bibliothèques et LPIPS déjà chargés et peut manquer des pics brefs.
+Les pics VRAM alloués et réservés sont ceux de PyTorch, poids inclus ; ils
+n'incluent pas le contexte CUDA ni les allocations d'autres bibliothèques.
+Les lignes CPU n'ont pas de valeur VRAM. Les versions, la graine, les empreintes
+et le matériel sont conservés dans `results/metriques.csv` après une évaluation.
+
+Les tuiles peuvent laisser des raccords, surtout pour la diffusion. Le bruit
+initial est fixé par la graine, mais le résultat dépend aussi du découpage et
+des versions logicielles. Une amélioration de LPIPS ne prouve pas la fidélité
+des structures. Les usages prévus sont la comparaison pédagogique et la
+visualisation ; les sorties ne constituent pas une preuve de détails absents
+de l'entrée. Le catalogue nécessite des observations humaines sur les références HR.
