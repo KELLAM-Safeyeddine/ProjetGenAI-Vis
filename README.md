@@ -5,8 +5,9 @@ inventés. Je compare une interpolation bicubique, un petit CNN, un GAN léger
 et une diffusion légère sur les mêmes paires basse et haute résolution.
 J'ai implémenté les méthodes et le protocole d'évaluation. J'ai exécuté le
 notebook de référence de bout en bout sur CPU et vérifié les gradients, les
-boucles d'entraînement sur données synthétiques et la démo. Les entraînements
-et la vérification sur Colab/Kaggle avec 12 Go de VRAM restent à effectuer.
+boucles d'entraînement sur données synthétiques et la démo. Je poursuis les
+expériences sur ma RTX 5060 Laptop de 8 Go avec PyTorch CUDA 12.8. L'exécution
+sur Colab/Kaggle reste à vérifier.
 
 # Installation
 
