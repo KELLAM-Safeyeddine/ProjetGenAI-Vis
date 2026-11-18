@@ -1,6 +1,9 @@
 """Chargement des expériences et inférence par tuiles pour limiter la VRAM."""
 import hashlib
 import random
+import shutil
+import subprocess
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -38,16 +41,56 @@ def setup(seed=42, requested="auto"):
     np.random.seed(seed)
     torch.manual_seed(seed)
     if requested == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError("CUDA indisponible. Activer un GPU Colab/Kaggle ou choisir cpu.")
+        raise RuntimeError("CUDA indisponible. Installer PyTorch CUDA et vérifier le pilote NVIDIA.")
     device = torch.device("cuda" if requested == "auto" and torch.cuda.is_available() else
                           "cpu" if requested == "auto" else requested)
     if device.type == "cuda":
+        device = torch.device("cuda", device.index if device.index is not None else torch.cuda.current_device())
         # Plafond de l'allocateur PyTorch, avec une marge pour le contexte CUDA.
         total = torch.cuda.get_device_properties(device).total_memory
-        torch.cuda.set_per_process_memory_fraction(min(1.0, 11 * 1024**3 / total), device)
+        torch.cuda.set_per_process_memory_fraction(min(0.85, 11 * 1024**3 / total), device)
         torch.backends.cudnn.benchmark = False
         torch.backends.cudnn.deterministic = True
     return device
+
+
+class GPUMemoryMonitor:
+    """Pic échantillonné du GPU entier, contexte et autres processus inclus."""
+
+    def __init__(self, device):
+        self.device = device
+        self.peak_mib = None
+        self.stop_event = threading.Event()
+        self.thread = None
+
+    def sample(self):
+        try:
+            result = subprocess.run(
+                ["nvidia-smi", f"--id={self.device.index or 0}",
+                 "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True)
+            value = float(result.stdout.strip())
+            self.peak_mib = max(self.peak_mib or 0, value)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+
+    def loop(self):
+        while not self.stop_event.wait(0.5):
+            self.sample()
+
+    def __enter__(self):
+        if self.device.type == "cuda" and shutil.which("nvidia-smi"):
+            self.sample()
+            self.thread = threading.Thread(target=self.loop, daemon=True)
+            self.thread.start()
+        return self
+
+    def __exit__(self, *args):
+        if self.thread is not None:
+            self.stop_event.set()
+            self.thread.join(timeout=6)
+            self.sample()
 
 
 def load(config, device):

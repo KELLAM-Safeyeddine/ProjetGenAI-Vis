@@ -7,7 +7,7 @@ channels: 32
 blocks: 4
 batch_size: 8
 workers: 2
-repeats: 8
+repeats: 2
 epochs: 20
 learning_rate: 0.0002
 amp: true

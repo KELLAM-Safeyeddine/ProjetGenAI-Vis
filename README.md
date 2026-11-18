@@ -23,7 +23,8 @@ J'active l'environnement avec `source .venv/bin/activate` sous Linux, ou
 `.\.venv\Scripts\Activate.ps1` dans PowerShell, puis j'exécute :
 
 ```bash
-python -m pip install torch==2.6.0 torchvision==0.21.0 numpy==2.2.4 Pillow==11.1.0 PyYAML==6.0.2 scikit-image==0.25.2 lpips==0.1.4 gradio==5.23.3 psutil==7.0.0 matplotlib==3.10.1 huggingface-hub==0.30.2 pydantic==2.10.6
+python -m pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install numpy==2.2.4 Pillow==11.1.0 PyYAML==6.0.2 scikit-image==0.25.2 lpips==0.1.4 gradio==5.23.3 psutil==7.0.0 matplotlib==3.10.1 huggingface-hub==0.30.2 pydantic==2.10.6
 ```
 
 Sur Colab ou Kaggle, je place le dépôt dans `/content/ProjetGenAI-Vis` ou
@@ -31,6 +32,9 @@ Sur Colab ou Kaggle, je place le dépôt dans `/content/ProjetGenAI-Vis` ou
 les notebooks numérotés dans l'ordre. Ils contiennent l'installation des
 dépendances. Le dépôt étant privé pendant le travail, son téléchargement
 demande mon accès GitHub. LPIPS télécharge les poids AlexNet au premier appel.
+Pour ma RTX 5060 Laptop de 8 Go, j'utilise la distribution CUDA 12.8, qui
+prend en charge son architecture Blackwell. Le pilote NVIDIA est déjà installé.
+Les premières mesures CPU ci-dessous ont été faites avec PyTorch 2.6.0 CPU.
 
 # Lancement
 

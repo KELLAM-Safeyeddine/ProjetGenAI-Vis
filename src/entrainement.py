@@ -12,7 +12,7 @@ from torch.nn import functional as F
 from torch.utils.data import DataLoader
 
 from src.donnees import Patches, seed_worker
-from src.inference import ROOT, file_hash, read_config, setup
+from src.inference import ROOT, GPUMemoryMonitor, file_hash, read_config, setup
 from src.modeles import Discriminator, build
 
 
@@ -21,7 +21,8 @@ def loader(dataset, config, training, device):
     return DataLoader(dataset, batch_size=config["batch_size"] if training else 1,
                       shuffle=training, num_workers=config["workers"],
                       pin_memory=device.type == "cuda", worker_init_fn=seed_worker,
-                      generator=generator, drop_last=False)
+                      generator=generator, drop_last=False,
+                      persistent_workers=config["workers"] > 0)
 
 
 @torch.inference_mode()
@@ -41,6 +42,12 @@ def validate(model, batches, config, device):
 
 
 def train(config, requested="auto"):
+    device = setup(config["seed"], requested)
+    with GPUMemoryMonitor(device) as monitor:
+        return _train(config, requested, monitor)
+
+
+def _train(config, requested, monitor):
     if config["method"] == "bicubique":
         raise ValueError("La référence bicubique ne nécessite pas d'entraînement.")
     device = setup(config["seed"], requested)
@@ -81,7 +88,7 @@ def train(config, requested="auto"):
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
     with history.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=["epoch", "loss", "validation_psnr_rgb", "elapsed_s", "vram_peak_mib"])
+        writer = csv.DictWriter(stream, fieldnames=["epoch", "loss", "validation_psnr_rgb", "elapsed_s", "vram_peak_mib", "gpu_device_peak_mib"])
         writer.writeheader()
         for epoch in range(1, config["epochs"] + 1):
             model.train()
@@ -117,7 +124,8 @@ def train(config, requested="auto"):
             score = validate(model, valid_batches, config, device)
             peak = torch.cuda.max_memory_allocated(device) / 1024**2 if device.type == "cuda" else None
             row = {"epoch": epoch, "loss": total / seen, "validation_psnr_rgb": score,
-                   "elapsed_s": time.perf_counter() - started, "vram_peak_mib": peak}
+                   "elapsed_s": time.perf_counter() - started, "vram_peak_mib": peak,
+                   "gpu_device_peak_mib": monitor.peak_mib}
             writer.writerow(row)
             stream.flush()
             print(row, flush=True)

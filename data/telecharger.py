@@ -1,14 +1,21 @@
 """Télécharge les HR sur disque, sans charger DIV2K en mémoire."""
 import argparse
 import hashlib
+import io
 import json
 import random
 import shutil
+import threading
+import time
 import urllib.request
 import zipfile
+import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BASE = "https://data.vision.ee.ethz.ch/cvl/DIV2K/"
+MIRROR_REVISION = "7c7ec3ce2d21e61e9791b4756920d08f8fd8ea46"
+MIRROR = f"https://huggingface.co/datasets/deepinv/DIV2K/resolve/{MIRROR_REVISION}/"
 REVISION = "8f6dd8c1d20cb7e8792a7177b4f6fd677633f598"
 BENCHMARK = f"https://raw.githubusercontent.com/jbhuang0604/SelfExSR/{REVISION}/data"
 
@@ -35,6 +42,53 @@ def sha256(path):
     return digest.hexdigest()
 
 
+class RemoteZip(io.RawIOBase):
+    """Lecture seekable par plages HTTP, tamponnée à 1 Mio par worker."""
+
+    def __init__(self, url, size):
+        super().__init__()
+        self.url, self.size, self.position = url, size, 0
+
+    def readable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self.position
+
+    def seek(self, offset, whence=0):
+        position = offset if whence == 0 else self.position + offset if whence == 1 else self.size + offset
+        if position < 0:
+            raise ValueError("Position négative dans l'archive.")
+        self.position = position
+        return position
+
+    def readinto(self, buffer):
+        length = min(len(buffer), self.size - self.position)
+        if length <= 0:
+            return 0
+        start, end = self.position, self.position + length - 1
+        for attempt in range(3):
+            try:
+                request = urllib.request.Request(self.url, headers={
+                    "Range": f"bytes={start}-{end}", "User-Agent": "ProjetGenAI-Vis/1.0"})
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    if response.status != 206 or response.headers.get("Content-Range") != f"bytes {start}-{end}/{self.size}":
+                        raise ValueError("Le serveur ne respecte pas la plage HTTP demandée.")
+                    content = response.read(length)
+                if len(content) != length:
+                    raise OSError("Plage HTTP incomplète.")
+                buffer[:length] = content
+                self.position += length
+                return length
+            except (OSError, ValueError):
+                if attempt == 2:
+                    raise
+                time.sleep(attempt + 1)
+
+
 def div2k(root, split, ids):
     target = root / "DIV2K" / split / "HR"
     target.mkdir(parents=True, exist_ok=True)
@@ -46,21 +100,57 @@ def div2k(root, split, ids):
     if not missing:
         return
     archive_name = f"DIV2K_{'train' if split == 'train' else 'valid'}_HR.zip"
-    archive_path = root / ".cache" / archive_name
-    download(BASE + archive_name, archive_path)
+    url = BASE + archive_name
+    with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60) as response:
+        size = int(response.headers["Content-Length"])
+    with (io.BufferedReader(RemoteZip(url, size), buffer_size=1024 * 1024) as reader,
+          zipfile.ZipFile(reader) as archive):
+        authoritative = {name: (archive.getinfo(f"{archive_name[:-4]}/{name}").CRC,
+                                archive.getinfo(f"{archive_name[:-4]}/{name}").file_size)
+                         for name in expected}
+    # Vérifier aussi les images déjà présentes après une interruption.
+    for name in sorted(expected - set(missing)):
+        crc = 0
+        with (target / name).open("rb") as source:
+            for block in iter(lambda: source.read(1024 * 1024), b""):
+                crc = zlib.crc32(block, crc)
+        if (crc, (target / name).stat().st_size) != authoritative[name]:
+            raise ValueError(f"Image locale différente de l'archive officielle : {target / name}")
+    url = MIRROR + archive_name
+    local = threading.local()
+    archives = []
+    lock = threading.Lock()
+
+    def extract(name):
+        if not hasattr(local, "archive"):
+            reader = io.BufferedReader(RemoteZip(url, size), buffer_size=1024 * 1024)
+            local.archive = zipfile.ZipFile(reader)
+            with lock:
+                archives.append((local.archive, reader))
+        partial = target / (name + ".part")
+        try:
+            member = f"{archive_name[:-4]}/{name}"
+            info = local.archive.getinfo(member)
+            if (info.CRC, info.file_size) != authoritative[name]:
+                raise ValueError(f"Le miroir diffère de l'archive officielle pour {name}.")
+            with local.archive.open(member) as source, partial.open("wb") as output:
+                # ZipExtFile vérifie également le CRC de chaque image extraite.
+                shutil.copyfileobj(source, output, length=1024 * 1024)
+            partial.replace(target / name)
+            return name
+        finally:
+            partial.unlink(missing_ok=True)
+
+    print(f"{split} : lecture HTTP des {len(missing)} images sélectionnées, 4 workers.", flush=True)
     try:
-        with zipfile.ZipFile(archive_path) as archive:
-            for name in missing:
-                member = f"{archive_name[:-4]}/{name}"
-                partial = target / (name + ".part")
-                try:
-                    with archive.open(member) as source, partial.open("wb") as output:
-                        shutil.copyfileobj(source, output, length=1024 * 1024)
-                    partial.replace(target / name)
-                finally:
-                    partial.unlink(missing_ok=True)
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            for index, _ in enumerate(executor.map(extract, missing), start=1):
+                if index % 25 == 0 or index == len(missing):
+                    print(f"{split} : {index}/{len(missing)} images extraites.", flush=True)
     finally:
-        archive_path.unlink(missing_ok=True)
+        for archive, reader in archives:
+            archive.close()
+            reader.close()
 
 
 def main():
@@ -80,7 +170,8 @@ def main():
         div2k(args.root, "valid", valid)
         files = sorted((args.root / "DIV2K").glob("*/HR/*.png"))
         manifest = {"seed": args.seed, "train": train, "valid": valid,
-                    "source": BASE, "sha256": {p.relative_to(args.root).as_posix(): sha256(p) for p in files}}
+                    "source": BASE, "mirror": MIRROR,
+                    "sha256": {p.relative_to(args.root).as_posix(): sha256(p) for p in files}}
         (args.root / "selection_div2k.json").write_text(
             json.dumps(manifest, indent=2), encoding="utf-8")
     if args.only in ("all", "test"):

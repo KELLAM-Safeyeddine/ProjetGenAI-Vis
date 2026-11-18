@@ -20,7 +20,15 @@ from matplotlib.backends.backend_pdf import PdfPages
 from PIL import Image
 
 from src.donnees import image, pair
-from src.inference import ROOT, file_hash, load, predict, read_config, setup
+from src.inference import (
+    ROOT,
+    GPUMemoryMonitor,
+    file_hash,
+    load,
+    predict,
+    read_config,
+    setup,
+)
 from src.metriques import Metrics
 
 matplotlib.use("Agg")
@@ -47,6 +55,12 @@ def rss_peak():
 
 
 def benchmark(model, lr, config, device):
+    with GPUMemoryMonitor(device) as monitor:
+        measured = _benchmark(model, lr, config, device)
+    return (*measured, monitor.peak_mib)
+
+
+def _benchmark(model, lr, config, device):
     if config["warmup"] < 1 or config["timing_repeats"] < 1:
         raise ValueError("Préchauffage et répétitions doivent être positifs.")
     for _ in range(config["warmup"]):
@@ -143,10 +157,11 @@ def evaluate(config_paths, requested):
                     raise ValueError(f"Image modifiée depuis le téléchargement : {relative}")
                 with Image.open(path) as source:
                     lr, hr = pair(source.convert("RGB"), config["scale"])
-                restored, duration, rss, allocated, reserved = benchmark(model, lr[None].to(device), config, device)
+                restored, duration, rss, allocated, reserved, gpu_total = benchmark(model, lr[None].to(device), config, device)
                 values = metrics(restored, hr, config["scale"])
                 values.update({"inference_ms": duration, "rss_peak_mib": rss,
-                               "vram_peak_mib": allocated, "vram_reserved_mib": reserved})
+                               "vram_peak_mib": allocated, "vram_reserved_mib": reserved,
+                               "gpu_device_peak_mib": gpu_total})
                 records.append(values)
                 print(config["method"], dataset, path.name, values, flush=True)
                 if f"{dataset}/{path.name}" in config["example_images"]:
@@ -163,6 +178,7 @@ def evaluate(config_paths, requested):
                       "rss_peak_mib": max(r["rss_peak_mib"] for r in records),
                       "vram_peak_mib": max(r["vram_peak_mib"] for r in records) if device.type == "cuda" else "",
                       "vram_reserved_mib": max(r["vram_reserved_mib"] for r in records) if device.type == "cuda" else "",
+                      "gpu_device_peak_mib": max((r["gpu_device_peak_mib"] for r in records if r["gpu_device_peak_mib"] is not None), default=""),
                       "device": torch.cuda.get_device_name(device) if device.type == "cuda" else f"CPU {platform.machine()}",
                       "platform": platform.platform(), "torch": str(torch.__version__),
                       "cpu_model": platform.processor(),
@@ -173,7 +189,7 @@ def evaluate(config_paths, requested):
                       "warmup": config["warmup"], "timing_repeats": config["timing_repeats"],
                       "config_sha256": config_hash, "checkpoint_sha256": checkpoint_hash,
                       "test_source_revision": manifest["source_revision"],
-                      "protocol": "RGB float32 [0,1]; shave=scale; SSIM gaussian 11 sigma1.5; LPIPS alex CPU; ms=mean(image medians); RSS=sampled process peak; VRAM=PyTorch peak; transfers output included"}
+                      "protocol": "RGB float32 [0,1]; shave=scale; SSIM gaussian 11 sigma1.5; LPIPS alex CPU; ms=mean(image medians); RSS=sampled process peak; VRAM=PyTorch peak; GPU=device total sampled 500ms + before/after; transfers output included"}
             rows.append(result)
         del model
         gc.collect()

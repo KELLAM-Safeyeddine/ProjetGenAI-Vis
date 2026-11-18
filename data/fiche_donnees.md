@@ -6,11 +6,18 @@ d'entraînement. Avec la graine 42, il tire sans remise dans les identifiants
 0001–0800 pour l'entraînement et 0801–0900 pour la validation.
 
 Source : [DIV2K, site des auteurs](https://data.vision.ee.ethz.ch/cvl/DIV2K/).
-Les archives HR sont téléchargées sur disque par blocs de 1 Mio. Seules les
-images sélectionnées sont extraites, puis les archives sont supprimées.
-Il faut prévoir l'espace disque de l'archive complète et de la sélection ;
-le téléchargement ne porte donc pas uniquement sur les images retenues.
-Le script ne charge jamais l'archive ni le jeu d'images complet en RAM.
+Le script lit les archives HR avec des plages HTTP et extrait uniquement les
+images sélectionnées, avec quatre workers et un tampon de 1 Mio par worker.
+Les images sont écrites sur disque au fur et à mesure ; les CRC ZIP sont
+vérifiés avant de finaliser les fichiers. L'index de l'archive et quelques
+octets de tampon supplémentaires sont également transférés. Le script ne
+charge jamais l'archive ni le jeu d'images complet en RAM et ne conserve pas
+d'archive complète sur disque.
+Le transfert utilise le [miroir DeepInv](https://huggingface.co/datasets/deepinv/DIV2K),
+révision `7c7ec3ce2d21e61e9791b4756920d08f8fd8ea46`. Pour chaque image,
+le CRC et la taille sont comparés à l'index ZIP du serveur DIV2K officiel ;
+le CRC des octets extraits est ensuite vérifié par le lecteur ZIP. Le manifeste
+enregistre également ce miroir et les empreintes SHA-256 locales.
 
 Les images restent dans `data/DIV2K/train/HR/` et `data/DIV2K/valid/HR/`.
 `data/selection_div2k.json`, ignoré par Git, contient les identifiants, la graine

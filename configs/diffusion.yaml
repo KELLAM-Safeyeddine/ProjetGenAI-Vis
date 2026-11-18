@@ -8,7 +8,7 @@ timesteps: 200
 sampling_steps: 20
 batch_size: 4
 workers: 2
-repeats: 8
+repeats: 2
 epochs: 30
 learning_rate: 0.0002
 amp: true

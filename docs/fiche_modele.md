@@ -16,8 +16,10 @@ nécessite de nouveaux entraînements et une évaluation séparée.
 
 Les paramètres sont dans les quatre fichiers de `configs/`. J'utilise des
 mini-lots de patchs HR 128 × 128 (8 pour CNN/GAN, 4 pour diffusion), AMP sur
-CUDA, et des tuiles à l'inférence. L'allocateur PyTorch est plafonné à 11 Gio
-pour laisser une marge au contexte CUDA. Ce plafond ne mesure pas la mémoire
+CUDA, et des tuiles à l'inférence. Chaque époque utilise deux patchs aléatoires
+par image d'entraînement pour limiter le coût de décodage. L'allocateur PyTorch
+est plafonné à min(85 % de la VRAM physique, 11 Gio) pour laisser une marge
+au contexte CUDA, notamment sur la RTX 5060 Laptop de 8 Go. Ce plafond ne mesure pas la mémoire
 totale du processus GPU ; il ne suffit pas à certifier la limite du projet.
 
 Les poids sont sélectionnés sur le PSNR RGB moyen des cinq patchs fixes de
@@ -41,6 +43,10 @@ pic RSS du processus échantillonné toutes les 2 ms pendant l'inférence ; elle
 inclut les bibliothèques et LPIPS déjà chargés et peut manquer des pics brefs.
 Les pics VRAM alloués et réservés sont ceux de PyTorch, poids inclus ; ils
 n'incluent pas le contexte CUDA ni les allocations d'autres bibliothèques.
+Un second indicateur échantillonne la mémoire totale du GPU avec nvidia-smi
+toutes les 500 ms et avant/après l'inférence ; il inclut le contexte et les
+autres processus graphiques, et peut manquer un pic bref. L'entraînement
+conserve également ce pic dans ses journaux locaux.
 Les lignes CPU n'ont pas de valeur VRAM. Les versions, la graine, les empreintes
 et le matériel sont conservés dans `results/metriques.csv` après une évaluation.
 
