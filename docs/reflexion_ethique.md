@@ -11,12 +11,15 @@ est correct. Je comparerai les mêmes régions au bicubique et à la HR, avec le
 même zoom, et décrirai les différences observables dans le catalogue.
 Une carte d'erreur ne suffit pas à qualifier une hallucination.
 
-Les configurations proposent `catalogue_cases: []`. Après inspection humaine,
+Les cas sont consignés dans le champ catalogue_cases des configurations.
 chaque cas renseigné doit préciser `image` (par exemple `Set14/003.png`),
 `box` ([gauche, haut, droite, bas] en pixels HR), `category` (texte, lignes ou
 textures) et `observation` (ce que la prédiction ajoute par rapport à la HR).
 Une catégorie décrit le cas constaté ; elle ne doit pas être déduite du seul
-nom de l'image. Aucun cas n'est confirmé à ce stade.
+nom de l'image. Trois observations visuelles sont désormais consignées dans la configuration
+de diffusion et dans le catalogue : texte déformé, raccords de tuiles et grain
+ajouté au fond blanc. Il ne s'agit pas d'une annotation indépendante ni d'un
+taux global d'hallucinations.
 
 DIV2K réduit et les deux petits jeux de test ne représentent ni toutes les
 populations, ni toutes les images dégradées. Je limiterai mes conclusions à

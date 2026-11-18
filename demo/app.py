@@ -45,7 +45,7 @@ def build_app():
     with gr.Blocks(title="Super-résolution à faible coût", analytics_enabled=False) as app:
         gr.Markdown("# Super-résolution à faible coût\nComparer un agrandissement bicubique et une méthode, puis examiner la même zone.")
         with gr.Row():
-            source = gr.Image(type="pil", label="Petite image (8 à 512 pixels par côté)")
+            source = gr.Image(type="pil", sources=["upload"], label="Petite image (8 à 512 pixels par côté)")
             method = gr.Dropdown(["bicubique", "cnn", "gan", "diffusion"], value="bicubique", label="Méthode")
         with gr.Row():
             zoom = gr.Slider(1, 8, value=4, step=1, label="Zoom")

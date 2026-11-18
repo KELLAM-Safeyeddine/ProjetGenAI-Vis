@@ -1,13 +1,11 @@
 # Présentation
 
 Je réalise ce projet pour agrandir une petite image en limitant les détails
-inventés. Je compare une interpolation bicubique, un petit CNN, un GAN léger
-et une diffusion légère sur les mêmes paires basse et haute résolution.
-J'ai implémenté les méthodes et le protocole d'évaluation. J'ai exécuté le
-notebook de référence de bout en bout sur CPU et vérifié les gradients, les
-boucles d'entraînement sur données synthétiques et la démo. Je poursuis les
-expériences sur ma RTX 5060 Laptop de 8 Go avec PyTorch CUDA 12.8. L'exécution
-sur Colab/Kaggle reste à vérifier.
+inventés. J'ai comparé une interpolation bicubique, un petit CNN, un GAN léger
+et une diffusion légère en ×2. J'ai entraîné les trois réseaux sur 300 images
+DIV2K, avec 50 images de validation, puis je les ai testés sur Set5 et Set14.
+Les exécutions ont utilisé ma RTX 5060 Laptop de 8 Go. Les notebooks sont
+préparés pour Colab/Kaggle ; je ne les ai pas exécutés sur ces plateformes.
 
 # Installation
 
@@ -35,7 +33,7 @@ dépendances. Le dépôt étant privé pendant le travail, son téléchargement
 demande mon accès GitHub. LPIPS télécharge les poids AlexNet au premier appel.
 Pour ma RTX 5060 Laptop de 8 Go, j'utilise la distribution CUDA 12.8, qui
 prend en charge son architecture Blackwell. Le pilote NVIDIA est déjà installé.
-Les premières mesures CPU ci-dessous ont été faites avec PyTorch 2.6.0 CPU.
+
 
 # Lancement
 
@@ -88,34 +86,44 @@ et la liste `git ls-files`.
 
 # Résultats principaux
 
-J'ai évalué la référence bicubique ×2 sur les 5 images de Set5 et les 14
-images de Set14, sur CPU Windows avec 10 threads. Les modèles appris ne sont
-pas encore entraînés. Les cases non mesurées restent vides.
+J'ai obtenu les mesures suivantes sur la RTX 5060 Laptop, avec les mêmes
+paires de test et le même protocole pour les quatre méthodes.
 
-| Méthode | Jeu | PSNR (dB) | SSIM | LPIPS | Temps (ms/image) | RAM / VRAM (Mio) |
+| Méthode ×2 | Jeu | PSNR (dB) | SSIM | LPIPS | Temps (ms/image) | RAM / GPU total (Mio) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Bicubique ×2 | Set5 | 32,0878 | 0,9124 | 0,1355 | 1,701 | 815,07 / sans GPU |
-| Bicubique ×2 | Set14 | 28,7363 | 0,8485 | 0,2024 | 2,846 | 865,24 / sans GPU |
-| CNN | Set5 / Set14 | — | — | — | — | — |
-| GAN | Set5 / Set14 | — | — | — | — | — |
-| Diffusion | Set5 / Set14 | — | — | — | — | — |
+| Bicubique | Set5 | 32,0878 | 0,9124 | 0,1355 | 0,51 | 1191,9 / 138 |
+| Bicubique | Set14 | 28,7363 | 0,8485 | 0,2024 | 0,57 | 1027,4 / 138 |
+| CNN | Set5 | 32,8725 | 0,9223 | 0,0968 | 8,51 | 1297,9 / 142 |
+| CNN | Set14 | 29,3812 | 0,8668 | 0,1566 | 11,82 | 1307,4 / 142 |
+| GAN | Set5 | 33,0102 | 0,9238 | 0,0919 | 9,11 | 1309,9 / 142 |
+| GAN | Set14 | 29,4662 | 0,8690 | 0,1507 | 13,02 | 1311,4 / 142 |
+| Diffusion | Set5 | 27,2395 | 0,6521 | 0,3138 | 434,63 | 1217,9 / 228 |
+| Diffusion | Set14 | 25,8324 | 0,6299 | 0,2945 | 780,57 | 1266,3 / 228 |
 
-Les valeurs exactes et le matériel sont conservés dans
-[le tableau des mesures](results/metriques.csv). La RAM correspond au pic
-RSS du processus, bibliothèques et réseau LPIPS chargés inclus. Ces mesures
-CPU ne valident pas le budget GPU du projet. La réduction Pillow et les
-métriques RGB diffèrent du protocole MATLAB/Y de certaines publications.
+Le GAN obtient les meilleurs scores moyens de qualité dans cette expérience.
+La diffusion est plus lente et moins fidèle avec ce budget ; j'observe du
+grain ajouté et des raccords de tuiles dans ses sorties.
 
-![Comparaison bicubique et référence HR avec zoom, Set5 image 001](results/figures/bicubique_Set5_001_x2.png)
+La RAM est le pic RSS du processus, bibliothèques et LPIPS chargés inclus.
+Le GPU total est échantillonné avec nvidia-smi et inclut le contexte CUDA.
+Les pics de tenseurs PyTorch figurent séparément dans [le tableau complet](results/metriques.csv).
+Pendant les entraînements, le pic GPU total observé a atteint 371 Mio ;
+le pic PyTorch maximal était de 114,41 Mio. Les [budgets et durées](results/entrainement.csv)
+proviennent des journaux réels. Le GAN réutilise le CNN : son coût complet
+inclut 8,33 min de préentraînement et 4,38 min de phase adversariale.
 
-La figure et [la sortie correspondante](results/exemples/bicubique_Set5_001_x2.png)
-proviennent de Set5, distribué dans le dépôt SelfExSR cité dans la fiche des données.
+![Comparaison des quatre méthodes et de la HR, Set5 image 001](results/figures/comparaison_methodes.png)
 
-Le protocole RGB, le chronométrage et les limites des mesures mémoire sont
-décrits dans la [fiche du modèle](docs/fiche_modele.md). Je garde les
-figures, tableaux et exemples finaux dans [results/](results/). Le rapport
-de 6 à 8 pages sera dans [report/](report/) après les expériences ; il n'est
-pas encore produit. Le catalogue d'hallucinations et la vidéo restent à réaliser.
+Je conserve les [résultats finaux](results/) et le [rapport de sept pages](report/rapport.pdf).
+Les comparaisons avec zoom sont disponibles pour le [bicubique](results/figures/bicubique_Set5_001_x2.png),
+le [CNN](results/figures/cnn_Set5_001_x2.png), le [GAN](results/figures/gan_Set5_001_x2.png)
+et la [diffusion](results/figures/diffusion_Set5_001_x2.png). Les [images générées](results/exemples/)
+correspondent à ces figures. Les exemples Set5/Set14 proviennent de la distribution SelfExSR citée dans la fiche des données.
+
+Le [catalogue visuel](results/catalogue_hallucinations.pdf) présente trois cas annotés.
+La [vidéo](demo/demonstration.mp4) montre le chargement, le choix des méthodes et le zoom.
+Le [protocole détaillé](docs/fiche_modele.md) précise les métriques, les mesures mémoire et leurs limites.
+La réduction Pillow et les mesures RGB diffèrent des protocoles publiés MATLAB/Y.
 
 # Structure du dépôt
 
@@ -124,6 +132,6 @@ pas encore produit. Le catalogue d'hallucinations et la vidéo restent à réali
 - `configs/` : paramètres des quatre méthodes, ×2 par défaut.
 - `data/` : téléchargement et fiche ; images locales ignorées.
 - `results/` : figures, tableaux, exemples et catalogue retenus.
-- `demo/` : application ; vidéo à produire.
-- `report/` : rapport final à produire.
+- `demo/` : application et vidéo.
+- `report/` : rapport final de sept pages.
 - `docs/` : licences, fiche du modèle et réflexion éthique.

@@ -1,7 +1,10 @@
 # Fiche du modèle
 
-État : architectures implémentées ; aucun modèle entraîné n'est encore validé.
-Le respect de la limite de 12 Go de VRAM sur Colab/Kaggle reste à mesurer.
+État : les trois réseaux ont été entraînés et évalués en ×2 sur la RTX 5060
+Laptop de 8 Go. Les 20/10/30 époques CNN/GAN/diffusion sont terminées.
+Le pic GPU total observé pendant ces entraînements est de 371 Mio ; le pic
+PyTorch est de 114,41 Mio. Les exécutions Colab/Kaggle restent non effectuées.
+Les mesures finales sont dans results/metriques.csv et results/entrainement.csv.
 
 Je compare quatre méthodes avec un facteur ×2 par défaut. Le facteur ×4 est
 accepté en modifiant les configurations et les noms des checkpoints ; il
@@ -19,8 +22,8 @@ mini-lots de patchs HR 128 × 128 (8 pour CNN/GAN, 4 pour diffusion), AMP sur
 CUDA, et des tuiles à l'inférence. Chaque époque utilise deux patchs aléatoires
 par image d'entraînement pour limiter le coût de décodage. L'allocateur PyTorch
 est plafonné à min(85 % de la VRAM physique, 11 Gio) pour laisser une marge
-au contexte CUDA, notamment sur la RTX 5060 Laptop de 8 Go. Ce plafond ne mesure pas la mémoire
-totale du processus GPU ; il ne suffit pas à certifier la limite du projet.
+au contexte CUDA, notamment sur la RTX 5060 Laptop de 8 Go. Ce plafond est complété par les mesures des tenseurs PyTorch et du GPU entier
+pendant les exécutions ; leurs limites sont précisées ci-dessous.
 
 Les poids sont sélectionnés sur le PSNR RGB moyen des cinq patchs fixes de
 chacune des 50 images de validation DIV2K. La sélection du GAN sur la fidélité
@@ -55,4 +58,11 @@ initial est fixé par la graine, mais le résultat dépend aussi du découpage e
 des versions logicielles. Une amélioration de LPIPS ne prouve pas la fidélité
 des structures. Les usages prévus sont la comparaison pédagogique et la
 visualisation ; les sorties ne constituent pas une preuve de détails absents
-de l'entrée. Le catalogue nécessite des observations humaines sur les références HR.
+de l'entrée. Le catalogue nécessite des observations visuelles sur les références HR.
+
+Le GAN est initialisé à partir du CNN. Sa durée de 4,38 min concerne la phase
+adversariale ; son coût complet inclut les 8,33 min du CNN, soit 12,71 min.
+Le catalogue comprend trois observations visuelles sur la diffusion : petits
+caractères déformés, raccords dans l'eau et grain dans un fond blanc. Les
+raccords sont des artefacts d'assemblage ; ils sont distingués des détails
+produits par l'apprentissage. Aucun taux global d'hallucinations n'est mesuré.
