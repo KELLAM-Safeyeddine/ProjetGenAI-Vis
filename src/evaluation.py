@@ -100,13 +100,17 @@ def comparison(lr, restored, hr, title, destination, box=None):
     for column, (content, label) in enumerate(zip((bicubic, predicted, reference),
                                                 ("Bicubique", "Méthode évaluée", "Référence HR"))):
         axes[0, column].imshow(content)
-        axes[0, column].set_title(label)
+        axes[0, column].set_title(label, fontsize=11)
         axes[1, column].imshow(content.crop(box), interpolation="nearest")
-        axes[1, column].set_title(f"Zoom {tuple(box)}")
+        axes[1, column].set_title("Zoom", fontsize=10)
     for axis in axes.flat:
         axis.axis("off")
-    figure.suptitle(title, wrap=True)
-    figure.tight_layout(rect=(0, 0, 1, 0.92))
+    figure.suptitle(title, wrap=True, fontsize=11, y=0.98)
+    # Marges fixes : les titres restent séparés des images, y compris en PDF.
+    figure.subplots_adjust(left=0.04, right=0.98, bottom=0.07, top=0.84,
+                           wspace=0.18, hspace=0.32)
+    figure.text(0.5, 0.02, f"Zone agrandie en pixels HR : {tuple(box)}",
+                ha="center", fontsize=9)
     if destination is not None:
         destination.parent.mkdir(parents=True, exist_ok=True)
         figure.savefig(destination, dpi=150)

@@ -18,4 +18,16 @@ tile_overlap: 8
 warmup: 2
 timing_repeats: 5
 example_images: [Set5/001.png]
-catalogue_cases: []
+catalogue_cases:
+  - image: Set14/013.png
+    box: [20, 190, 190, 330]
+    category: texte
+    observation: "Petits caractères déformés ; traits parasites et grain autour des lettres."
+  - image: Set14/003.png
+    box: [150, 300, 340, 480]
+    category: lignes
+    observation: "Raccords verticaux et horizontaux dans l'eau, absents de la référence."
+  - image: Set14/013.png
+    box: [440, 210, 520, 320]
+    category: textures
+    observation: "Grain coloré ajouté dans une zone blanche uniforme de la référence."

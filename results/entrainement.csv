@@ -1,0 +1,4 @@
+method,epochs,best_epoch,validation_psnr_rgb,batch_size,patch,patches_per_image_per_epoch,train_images,valid_images,elapsed_s,vram_peak_mib,gpu_device_peak_mib,parameters_inference,seed,scale,torch,device,checkpoint_sha256
+cnn,20,20,38.52813101196289,8,128,2,300,50,499.7078627999981,30.5869140625,257.0,78348,42,2,2.7.1+cu128,NVIDIA GeForce RTX 5060 Laptop GPU,09453b22295f3375285e0ec9ecba18bdccf7bb74333606b2edd6db4a30dbb943
+gan,10,8,38.7155712890625,8,128,2,300,50,262.6340304000005,55.96533203125,299.0,78348,42,2,2.7.1+cu128,NVIDIA GeForce RTX 5060 Laptop GPU,283caed3f096ba58c07274821d9608217f7afe2fd37725e8a2fc73186939dc0e
+diffusion,30,29,27.900994789123533,4,128,2,300,50,779.4197682000013,114.4111328125,371.0,198627,42,2,2.7.1+cu128,NVIDIA GeForce RTX 5060 Laptop GPU,ae2afbb91c136928b0bed786e049b6de9ea93bf49b40d3e8aa4ace2ecad85795
