@@ -13,6 +13,14 @@ from src.modeles import build
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def file_hash(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def read_config(path):
     with Path(path).open(encoding="utf-8") as stream:
         config = yaml.safe_load(stream)
@@ -58,11 +66,7 @@ def load(config, device):
             raise ValueError(f"Architecture différente : {key}.")
     model = build(config).to(device).eval()
     model.load_state_dict(checkpoint["model"])
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return model, digest.hexdigest()
+    return model, file_hash(path)
 
 
 @torch.inference_mode()

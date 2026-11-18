@@ -20,7 +20,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 from PIL import Image
 
 from src.donnees import image, pair
-from src.inference import ROOT, load, predict, read_config, setup
+from src.inference import ROOT, file_hash, load, predict, read_config, setup
 from src.metriques import Metrics
 
 matplotlib.use("Agg")
@@ -138,7 +138,7 @@ def evaluate(config_paths, requested):
             records = []
             for path in files:
                 relative = path.relative_to(data_root).as_posix()
-                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                digest = file_hash(path)
                 if manifest["sha256"].get(relative) != digest:
                     raise ValueError(f"Image modifiée depuis le téléchargement : {relative}")
                 with Image.open(path) as source:

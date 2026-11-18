@@ -12,7 +12,7 @@ from torch.nn import functional as F
 from torch.utils.data import DataLoader
 
 from src.donnees import Patches, seed_worker
-from src.inference import ROOT, read_config, setup
+from src.inference import ROOT, file_hash, read_config, setup
 from src.modeles import Discriminator, build
 
 
@@ -53,6 +53,10 @@ def train(config, requested="auto"):
     if ({p.stem for p in training.files} != {f"{i:04d}" for i in manifest["train"]} or
             {p.stem for p in validation.files} != {f"{i:04d}" for i in manifest["valid"]}):
         raise ValueError("Les images présentes ne correspondent pas au manifeste DIV2K.")
+    for path in training.files + validation.files:
+        relative = path.relative_to(data_root).as_posix()
+        if manifest["sha256"].get(relative) != file_hash(path):
+            raise ValueError(f"Image modifiée depuis le téléchargement : {relative}")
     train_batches = loader(training, config, True, device)
     valid_batches = loader(validation, config, False, device)
     model = build(config).to(device)

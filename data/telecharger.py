@@ -80,7 +80,7 @@ def main():
         div2k(args.root, "valid", valid)
         files = sorted((args.root / "DIV2K").glob("*/HR/*.png"))
         manifest = {"seed": args.seed, "train": train, "valid": valid,
-                    "source": BASE, "sha256": {str(p.relative_to(args.root)): sha256(p) for p in files}}
+                    "source": BASE, "sha256": {p.relative_to(args.root).as_posix(): sha256(p) for p in files}}
         (args.root / "selection_div2k.json").write_text(
             json.dumps(manifest, indent=2), encoding="utf-8")
     if args.only in ("all", "test"):
@@ -94,7 +94,7 @@ def main():
         files = sorted(args.root.glob("Set*/HR/*.png"))
         (args.root / "selection_test.json").write_text(json.dumps({
             "source_revision": REVISION,
-            "sha256": {str(p.relative_to(args.root)): sha256(p) for p in files}}, indent=2), encoding="utf-8")
+            "sha256": {p.relative_to(args.root).as_posix(): sha256(p) for p in files}}, indent=2), encoding="utf-8")
     print("Téléchargement terminé. Images et manifestes locaux exclus de Git.")
 
 
