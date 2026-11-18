@@ -1,0 +1,59 @@
+# Données : conserver uniquement le script et la fiche
+/data/*
+!/data/telecharger.py
+!/data/fiche_donnees.md
+
+# Archives téléchargées
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+
+# Checkpoints et poids de modèles
+checkpoints/
+weights/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.h5
+*.hdf5
+
+# Caches Python et notebooks
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.cache/
+.pytest_cache/
+.mypy_cache/
+
+# Environnements locaux
+.venv/
+venv/
+env/
+.env/
+.conda/
+
+# Journaux et suivi des entraînements
+logs/
+runs/
+wandb/
+*.log
+events.out.tfevents.*
+
+# Fichiers et sorties temporaires
+tmp/
+temp/
+intermediate/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+
+# Fichiers système
+.DS_Store
+Thumbs.db
